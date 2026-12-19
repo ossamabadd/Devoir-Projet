@@ -1,29 +1,11 @@
 import json
-import os
-from pathlib import Path
-import socket
-import subprocess
-import sys
-import threading
-import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
-from uuid import uuid4
+from http.server import BaseHTTPRequestHandler
 
-ROOT = Path(__file__).resolve().parents[1]
 ACCOUNT = "9f3df0d1-c49e-4380-922c-17c33ce98754"
 WEB_QUESTION = "Quel est le solde du compte " + ACCOUNT + " ?"
 FOLLOW_UP = "Rappelle-moi le compte demandé."
-TELEGRAM_QUESTION = "Qui est le client numéro 1 ?"
 REJECTED_QUESTION = "Simule une clé API invalide."
 THOUGHT_SIGNATURE = "Zml4dHVyZS10aG91Z2h0LXNpZ25hdHVyZQ=="
-
-
-def post(url, body):
-    request = Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with urlopen(request, timeout=35) as response:
-        return json.load(response)
 
 
 class Providers(BaseHTTPRequestHandler):
@@ -53,11 +35,10 @@ class Providers(BaseHTTPRequestHandler):
                     return
             elif self.path == "/botfixture/getUpdates":
                 updates = []
-                if self.server.deliver.is_set() and payload["offset"] <= 17:
-                    updates.append({"update_id": 17, "message": {
-                        "chat": {"id": 101, "type": "private"}, "text": TELEGRAM_QUESTION}})
-                if payload["offset"] == 18:
-                    self.server.confirmed.set()
+                for index, (chat, text) in enumerate(self.server.messages, 1):
+                    if payload['offset'] <= index:
+                        updates.append({"update_id": index, "message": {
+                            "chat": {"id": chat, "type": "private"}, "text": text}})
                 data = {"ok": True, "result": updates}
             elif self.path == "/botfixture/sendMessage":
                 self.server.sent.append(payload)
@@ -87,10 +68,7 @@ class Providers(BaseHTTPRequestHandler):
             answer["parts"] = [{"text": ACCOUNT}]
         elif question == REJECTED_QUESTION:
             return None
-        elif question in (WEB_QUESTION, TELEGRAM_QUESTION):
-            web = question == WEB_QUESTION
-            if not web:
-                assert WEB_QUESTION not in questions, "Telegram received browser conversation history"
+        elif question == WEB_QUESTION:
             responses = [p["functionResponse"] for p in messages[-1]["parts"]
                          if "functionResponse" in p]
             if responses:
@@ -102,15 +80,15 @@ class Providers(BaseHTTPRequestHandler):
                     "Gemini tool response does not match its function call"
                 result = json.dumps(responses[-1]["response"], ensure_ascii=False)
                 assert "Salma Idrissi" in result, "Missing customer in tool response: " + result
-                if web:
-                    assert ACCOUNT in result and "45200" in result, "Incorrect account result: " + result
-                answer["parts"] = [{"text": "45 200 MAD, Salma Idrissi." if web else "Salma Idrissi."}]
+                assert ACCOUNT in result and "45200" in result, "Incorrect account result: " + result
+                answer["parts"] = [{"text": "45 200 MAD, Salma Idrissi."}]
             else:
-                suffix = "getAccount" if web else "getCustomer"
+                suffix = "getAccount"
                 functions = [f["name"] for t in request["tools"] for f in t["functionDeclarations"]]
+                assert not any("submitCredit" in f or "creditStatus" in f for f in functions)
                 name = next((n for n in functions if n.endswith(suffix)), None)
                 assert name, f"Missing {suffix} among the tools: {functions}"
-                args = {"id": ACCOUNT if web else 1}
+                args = {"id": ACCOUNT}
                 answer["parts"] = [{"functionCall": {"name": name, "args": args},
                                     "thoughtSignature": THOUGHT_SIGNATURE}]
         else:
@@ -121,67 +99,6 @@ class Providers(BaseHTTPRequestHandler):
                                   "totalTokenCount": 30}}
 
 
-def verify():
-    with ThreadingHTTPServer(("127.0.0.1", 0), Providers) as server:
-        server.deliver = threading.Event()
-        server.confirmed = threading.Event()
-        server.sent = []
-        server.errors = []
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        providers = f"http://127.0.0.1:{server.server_port}"
-        with socket.socket() as probe:
-            probe.bind(("127.0.0.1", 0))
-            port = probe.getsockname()[1]
-        jar, = (ROOT / "chatbot-service" / "target").glob("chatbot-service-*.jar")
-        base = f"http://127.0.0.1:{port}"
-        log_path = ROOT / ".local/logs/chat-flow-test.log"
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        environment = {**os.environ, "GOOGLE_GEMINI_BASE_URL": providers,
-                       "GOOGLE_GENAI_USE_VERTEXAI": "false"}
-        with log_path.open("wb") as log:
-            process = subprocess.Popen([
-                "java", "-Xmx192m", "-XX:ActiveProcessorCount=2", "-jar", str(jar),
-                f"--server.port={port}", "--eureka.client.enabled=false",
-                "--spring.ai.google.genai.api-key=fixture", "--spring.ai.google.genai.chat.model=fixture",
-                "--telegram.bot-token=fixture", f"--telegram.api-root={providers}"
-            ], cwd=ROOT, env=environment, stdout=log, stderr=subprocess.STDOUT)
-        try:
-            for _ in range(90):
-                if process.poll() is not None:
-                    raise RuntimeError("Test chatbot exited")
-                try:
-                    with urlopen(base + "/actuator/health", timeout=2):
-                        break
-                except URLError:
-                    time.sleep(1)
-            else:
-                raise RuntimeError("Test chatbot did not start")
-            session = str(uuid4())
-            def ask(text):
-                return post(base + "/api/chat", {"conversationId": session, "message": text})["answer"]
-            assert ask(WEB_QUESTION) == "45 200 MAD, Salma Idrissi."
-            assert ask(FOLLOW_UP) == ACCOUNT
-            server.deliver.set()
-            assert server.confirmed.wait(20), "Telegram update was not acknowledged"
-            assert server.sent == [{"chat_id": 101, "text": "Salma Idrissi."}], server.sent
-            try:
-                post(base + "/api/chat", {"conversationId": str(uuid4()),
-                                         "message": REJECTED_QUESTION})
-                raise AssertionError("Rejected Gemini request should return HTTP 503")
-            except HTTPError as error:
-                assert error.code == 503, error
-            assert not server.errors, server.errors
-            print("PASS: Gemini API authentication, tool calls and thought signatures, web chat,"
-                  " account MCP + Feign, conversation memory, separate Telegram chat, customer MCP,"
-                  " sendMessage, update acknowledgement and provider failure handling.")
-        except Exception:
-            print(f"Provider errors: {server.errors}. See {log_path}", file=sys.stderr)
-            raise
-        finally:
-            process.terminate()
-            process.wait(timeout=15)
-            server.shutdown()
-
-
 if __name__ == "__main__":
-    verify()
+    from v2 import main
+    main()

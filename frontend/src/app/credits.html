@@ -1,0 +1,119 @@
+<section class="page">
+  <div class="heading">
+    <div>
+      <p class="eyebrow">{{ advisor ? 'Espace conseiller' : 'Espace client' }}</p>
+      <h1>{{ advisor ? 'Demandes de crédit' : 'Mes crédits' }}</h1>
+    </div>
+    @if (!advisor && view() === 'list') {
+      <div class="actions">
+        <button class="secondary" (click)="show('link')"><bank-icon name="send" /> {{ linked() ? 'Telegram associé' : 'Associer Telegram' }}</button>
+        <button class="primary" (click)="show('edit')"><bank-icon name="plus" /> Nouvelle demande</button>
+      </div>
+    }
+  </div>
+  @if (notice()) { <p class="notice success" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="notice error" role="alert">{{ error() }}</p> }
+  @if (offline()) { <p class="notice error" role="alert">Actualisation interrompue. Nouvelle tentative automatique.</p> }
+  @if (view() === 'edit') {
+    <form class="panel form loan-form" (ngSubmit)="valid() && show('confirm')">
+      <h2>Nouvelle demande</h2>
+      <div class="form-row">
+        <label>Montant (MAD)<input type="number" name="amount" [(ngModel)]="value" min="0.01" max="999999999999.99" step="0.01" placeholder="50 000" required /></label>
+        <label>Durée (mois)<input type="number" name="months" [(ngModel)]="months" min="1" max="360" step="1" placeholder="36" required /></label>
+      </div>
+      <div class="actions">
+        <button type="button" class="secondary" (click)="show('list')">Annuler</button>
+        <button class="primary" [disabled]="!valid()">Vérifier la demande</button>
+      </div>
+    </form>
+  } @else if (view() === 'confirm') {
+    <div class="panel form loan-form">
+      <h2>Confirmer le dépôt</h2>
+      <p>Vous demandez un crédit de <strong>{{ amount(value!) }} MAD</strong> sur <strong>{{ months }} mois</strong>.</p>
+      <div class="actions">
+        <button class="secondary" [disabled]="busy()" (click)="show('edit')">Modifier</button>
+        <button class="primary" [disabled]="busy()" (click)="submit()">Confirmer le dépôt</button>
+      </div>
+    </div>
+  } @else if (view() === 'link') {
+    <div class="panel form loan-form">
+      <div class="heading"><h2>Mon compte Telegram</h2><button class="secondary" (click)="show('list')">Fermer</button></div>
+      @if (linked()) {
+        <p>Compte associé. Envoyez <strong>/credit</strong> au bot pour déposer une demande ou <strong>/statut</strong> pour la suivre.</p>
+        <button class="secondary" [disabled]="busy()" (click)="unlink()">Dissocier Telegram</button>
+      } @else {
+        <p>Générez un code à usage unique et envoyez la commande au bot Ebank en conversation privée. Gardez ce code secret.</p>
+        @if (pairing(); as pair) {
+          <code class="pairing">/lier {{ pair.code }}</code>
+          <p>Valable jusqu’à {{ pair.expiresAt | date:'HH:mm:ss' }}. Cette page se met à jour automatiquement.</p>
+        }
+        <button class="primary" [disabled]="busy()" (click)="pair()">{{ pairing() ? 'Remplacer le code' : 'Générer mon code' }}</button>
+      }
+    </div>
+  }
+  @if (advisor) {
+    <div class="range">
+      <strong>Période de dépôt</strong>
+      <label>Du <input type="date" [(ngModel)]="from" (change)="filter()" [max]="to" /></label>
+      <label>au <input type="date" [(ngModel)]="to" (change)="filter()" [min]="from" /></label>
+      <button class="secondary" (click)="from = ''; to = ''; filter()">Toute la période</button>
+    </div>
+    @if (from && to && from > to) { <p class="notice error">La date de début doit précéder la date de fin.</p> }
+    @if (summary(); as s) {
+      <div class="metrics">
+        <div><span>En attente</span><strong>{{ s.pending }}</strong></div>
+        <div><span>Acceptées</span><strong>{{ s.accepted }}</strong></div>
+        <div><span>Refusées</span><strong>{{ s.refused }}</strong></div>
+        <div><span>Délai moyen</span><strong>{{ duration(s.averageSeconds) }}</strong></div>
+      </div>
+    }
+  }
+  @if (selected(); as row) {
+    <article class="panel form loan-form">
+      <div class="heading">
+        <h2>{{ row.applicant }} · {{ amount(row.amount) }} MAD sur {{ row.months }} mois</h2>
+        <button class="secondary" [disabled]="busy()" (click)="selected.set(null)">Fermer</button>
+      </div>
+      <p class="mono">{{ row.reference }}</p>
+      @if (advisor && row.status === 'EN_ATTENTE') {
+        <label>Motif de la décision
+          <textarea [(ngModel)]="reason" rows="2" maxlength="500" placeholder="Motif obligatoire, visible par le client"></textarea>
+        </label>
+        <div class="actions">
+          <button class="secondary refuse" [disabled]="busy() || !reason.trim()" (click)="decide(row, 'REFUSEE')">Refuser</button>
+          <button class="primary" [disabled]="busy() || !reason.trim()" (click)="decide(row, 'ACCEPTEE')">Accepter</button>
+        </div>
+      } @else {
+        <p><strong>{{ labels[row.status] }}</strong> {{ row.decidedAt | date:'dd/MM/yyyy HH:mm' }} {{ row.reason }}</p>
+      }
+    </article>
+  }
+  <div class="panel directory">
+    <div class="panel-head"><h2>{{ advisor ? 'Tous les dossiers' : 'Historique des demandes' }} <span class="count">{{ loans().length }}</span></h2>
+      @if (!offline() && !loading()) { <span class="live">Actualisation automatique</span> }
+    </div>
+    <div class="table-wrap">
+      <table class="loan-table">
+        <thead><tr><th>{{ advisor ? 'Client et référence' : 'Référence' }}</th><th>Dépôt</th><th>Canal</th><th>Montant</th><th>Durée</th><th>Statut</th><th></th></tr></thead>
+        <tbody>
+        @for (row of loans(); track row.reference) {
+          <tr>
+            <td><button class="ref" [title]="row.reference" (click)="reason = ''; selected.set(row)">{{ advisor ? row.applicant : row.reference.slice(0,8) }}<small>{{ advisor ? row.reference.slice(0,8) : 'Voir le détail' }}</small></button></td>
+            <td>{{ row.submittedAt | date:'dd/MM/yy HH:mm':'UTC' }} UTC</td>
+            <td>{{ row.channel === 'ANGULAR' ? 'Portail' : 'Telegram' }}</td>
+            <td><strong>{{ amount(row.amount) }} MAD</strong></td>
+            <td>{{ row.months }} mois</td>
+            <td><span class="loan-status" [attr.data-status]="row.status">{{ labels[row.status] }}</span></td>
+            <td><button class="secondary" (click)="reason = ''; selected.set(row)">{{ advisor && row.status === 'EN_ATTENTE' ? 'Traiter' : 'Détails' }}</button></td>
+          </tr>
+        } @empty {
+          <tr><td class="empty" colspan="7">
+            <strong>{{ loading() ? 'Chargement…' : 'Aucune demande' }}</strong>
+            @if (!advisor && !loading()) { <span>Vos demandes depuis le portail et Telegram apparaîtront ici.</span> }
+          </td></tr>
+        }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

@@ -12,11 +12,14 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
 LOGS = ROOT / ".local" / "logs"
+ACTIVE = ROOT / ".local" / "run.active"
 SERVICES = {
     "config-service": 8888,
     "discovery-service": 8761,
     "customer-service": 8081,
     "ebank-service": 8082,
+    "credit-service": 8083,
+    "analytics-service": 8084,
     "gateway-service": 8080,
     "chatbot-service": 8093,
 }
@@ -53,10 +56,12 @@ def check_processes(processes):
             raise RuntimeError(f"{name} exited with code {process.returncode}. See {LOGS / (name + '.log')}.")
 
 
-def serve():
+def serve(extra_args=None, on_ready=None):
     java = shutil.which("java")
     if not java:
         raise RuntimeError("Install a Java 21+ JDK and add java to PATH.")
+    with urlopen("http://127.0.0.1:8180/realms/ebank/.well-known/openid-configuration", timeout=5) as response:
+        json.load(response)
     if not (ROOT / "frontend/dist/ebank/browser/index.html").is_file():
         raise RuntimeError("Angular has not been built. Run python run.py --build.")
     jars = {}
@@ -71,21 +76,32 @@ def serve():
     LOGS.mkdir(parents=True, exist_ok=True)
     processes = {}
     try:
-        for name in SERVICES:
-            print(f"Starting {name}…", flush=True)
-            with (LOGS / (name + ".log")).open("wb") as log:
-                processes[name] = subprocess.Popen(
-                    [java, "-Xms32m", "-Xmx256m", "-XX:ActiveProcessorCount=2", "-jar", str(jars[name])],
-                    cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
-                )
-            wait_for(name, "/actuator/health", processes)
-        for path in ("/api/customers", "/api/accounts"):
-            wait_for("gateway-service", path, processes)
+        groups = [
+            ("config-service", "discovery-service"),
+            ("customer-service", "ebank-service", "credit-service", "analytics-service"),
+            ("gateway-service", "chatbot-service"),
+        ]
+        for group in groups:
+            for name in group:
+                print(f"Starting {name}...", flush=True)
+                with (LOGS / (name + ".log")).open("wb") as log:
+                    processes[name] = subprocess.Popen(
+                        [java, "-Xms32m", "-Xmx256m", "-XX:ActiveProcessorCount=2", "-jar", str(jars[name]),
+                         *(extra_args or {}).get(name, [])],
+                        cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                    )
+            for name in group:
+                wait_for(name, "/actuator/health", processes)
+        if on_ready:
+            return on_ready()
+        ACTIVE.write_text(str(os.getpid()), encoding="ascii")
         print("Ebank is ready at http://127.0.0.1:8080/ . Press Ctrl+C to stop.", flush=True)
-        while True:
+        while ACTIVE.exists():
             check_processes(processes)
             time.sleep(1)
     finally:
+        if not on_ready:
+            ACTIVE.unlink(missing_ok=True)
         for process in reversed(list(processes.values())):
             if process.poll() is None:
                 process.terminate()
@@ -99,9 +115,18 @@ def serve():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build and run Ebank locally.")
-    parser.add_argument("--build", action="store_true", help="Build the backend and frontend first.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--stop", action="store_true", help="Stop a running local Ebank launcher.")
+    mode.add_argument("--build", action="store_true", help="Build the backend and frontend first.")
     options = parser.parse_args()
     try:
+        if options.stop:
+            if ACTIVE.exists():
+                ACTIVE.unlink()
+                print("Stop requested.")
+            else:
+                print("No running Ebank launcher found.")
+            sys.exit(0)
         if options.build:
             build()
         serve()

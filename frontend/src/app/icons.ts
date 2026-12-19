@@ -12,6 +12,12 @@ import { Component, input } from '@angular/core';
     aria-hidden="true"
   >
     @switch (name()) {
+      @case ('credit') {
+        <rect x="2" y="5" width="20" height="14" rx="3" /><path d="M2 10h20M6 15h4" />
+      }
+      @case ('chart') {
+        <path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8" />
+      }
       @case ('wallet') {
         <rect x="3" y="5" width="18" height="15" rx="3" />
         <path d="M3 9h18M16 15h2" />

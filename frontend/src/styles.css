@@ -1037,3 +1037,93 @@ bank-inline-text code {
     transition: none !important;
   }
 }
+
+/* Credit and operations workspaces */
+.workspace { flex-wrap: wrap; justify-content: space-between; }
+.logout, .ref { border: 0; background: transparent; padding: 0; color: inherit; }
+.logout { font-size: .79rem; color: var(--mint); text-decoration: underline; text-underline-offset: 4px; }
+.ref { display: grid; text-align: left; font-weight: 650; gap: 4px; color: var(--teal); }
+.ref small { color: var(--muted); font-weight: 400; }
+.eyebrow { color: var(--teal); font-weight: 650; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 10px; }
+.range, .range label { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.range { margin: 0 0 23px; font-size: .9rem; gap: 16px; }
+.range input, .range select, .loan-form textarea {
+  min-height: 44px;
+  padding: 9px 12px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  max-width: 100%;
+}
+.loan-form { margin-bottom: 24px; gap: 19px; overflow-wrap: anywhere; }
+.loan-form .heading { margin: 0; }
+.loan-form textarea { resize: vertical; width: 100%; font-weight: 400; }
+.loan-form :is(input, select, textarea) { margin-top: 8px; }
+.loan-form p { line-height: 1.55; }
+.pairing { background: #f1f6ef; padding: 14px; border-radius: 8px; user-select: all; }
+.notice { overflow-wrap: anywhere; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; margin-bottom: 26px; }
+.metrics div { border: 1px solid var(--border); background: white; padding: 22px; border-radius: 16px; }
+.metrics span { display: block; font-size: .88rem; color: var(--muted); }
+.metrics strong { display: block; font-size: clamp(1.6rem, 3vw, 2.25rem); font-weight: 620; margin-top: 12px; letter-spacing: -.04em; }
+.metrics div:first-child { background: var(--forest); color: var(--lime); }
+.metrics div:first-child span { color: #edf6e8; }
+.loan-status { display: inline-block; background: #fff2d8; color: #835000; padding: 6px 10px; border-radius: 22px; font-size: .8rem; font-weight: 600; }
+.loan-status[data-status="ACCEPTEE"] { background: #def3de; color: #155b39; }
+.loan-status[data-status="REFUSEE"] { background: #ffe9e2; color: #953a21; }
+.refuse { color: #953a21; }
+.live { display: flex; gap: 7px; align-items: center; font-size: .8rem; color: var(--teal); }
+.live::before { content: ''; width: 7px; height: 7px; background: #398155; border-radius: 50%; }
+@media (max-width: 960px) {
+  .metrics { grid-template-columns: 1fr 1fr; }
+  .metrics div { padding: 16px; }
+}
+@media (max-width: 720px) {
+  nav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding-inline: 4px; }
+  nav:has(a:only-child) { grid-template-columns: 1fr; }
+  nav a { font-size: clamp(.59rem, 2.6vw, .75rem); gap: 4px; }
+  .actions { flex-wrap: wrap; justify-content: start; }
+  .loan-form { padding: 18px; }
+  .range { gap: 8px; }
+  .range strong { width: 100%; }
+  .loan-form > *, .loan-form .form-row > * { min-width: 0; }
+  .workspace { justify-content: end; }
+}
+
+@media (max-width: 1100px) {
+  .loan-table thead, .activity-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  :is(.loan-table, .activity-table) :is(tbody, tr, td) { display: block; }
+  :is(.loan-table, .activity-table) tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 18px;
+    border-top: 1px solid var(--border);
+  }
+  :is(.loan-table, .activity-table) tbody tr td {
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    font-size: .88rem;
+  }
+  .loan-table td:nth-child(6) { grid-area: 1 / 2; justify-self: end; }
+  .loan-table td:nth-child(2) { grid-area: 2 / 1; color: var(--muted); }
+  .loan-table td:nth-child(3) { grid-area: 2 / 2; text-align: right; color: var(--muted); }
+  .loan-table td:nth-child(4) { grid-area: 3 / 1; }
+  .loan-table td:nth-child(5) { grid-area: 3 / 2; text-align: right; }
+  .loan-table td:nth-child(7), :is(.loan-table, .activity-table) td.empty { grid-column: 1 / -1; }
+  .loan-table .secondary { width: 100%; min-height: 36px; margin-top: 4px; }
+  .activity-table td:first-child:not(.empty) { color: var(--muted); grid-column: 1 / -1; }
+  .activity-table td:nth-child(2) { font-weight: 650; grid-column: 1 / -1; }
+  .activity-table td:nth-child(n+3) { grid-column: 1 / -1; display: flex; justify-content: space-between; }
+  .activity-table td:nth-child(3)::before { content: 'Opérations'; }
+  .activity-table td:nth-child(4)::before { content: 'Débits (MAD)'; }
+  .activity-table td:nth-child(5)::before { content: 'Crédits (MAD)'; }
+}

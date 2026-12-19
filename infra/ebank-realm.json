@@ -1,0 +1,158 @@
+{
+  "realm": "ebank",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "CLIENT"
+      },
+      {
+        "name": "CONSEILLER"
+      }
+    ]
+  },
+  "users": [
+    {
+      "username": "salma",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "salma@example.com",
+      "firstName": "Salma",
+      "lastName": "Idrissi",
+      "realmRoles": [
+        "CLIENT"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo-bank-26!",
+          "temporary": false
+        }
+      ],
+      "id": "4ff38dc7-3582-464a-9841-ffa78e164961"
+    },
+    {
+      "username": "yassine",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "yassine@example.com",
+      "firstName": "Yassine",
+      "lastName": "El Amrani",
+      "realmRoles": [
+        "CLIENT"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo-bank-26!",
+          "temporary": false
+        }
+      ],
+      "id": "4ff38dc7-3582-464a-9841-ffa78e164962"
+    },
+    {
+      "username": "conseiller",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "conseiller@example.com",
+      "firstName": "Conseiller",
+      "lastName": "Bennani",
+      "realmRoles": [
+        "CONSEILLER"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Demo-bank-26!",
+          "temporary": false
+        }
+      ],
+      "id": "4ff38dc7-3582-464a-9841-ffa78e164963"
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "ebank-angular",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "enabled": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:8080/*",
+        "http://127.0.0.1:4200/*",
+        "http://localhost:8080/*",
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://127.0.0.1:8080",
+        "http://127.0.0.1:4200",
+        "http://localhost:8080",
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        {
+          "name": "bank audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "ebank-api",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "bank roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "bank_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "ebank-tests",
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "enabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {},
+      "protocolMappers": [
+        {
+          "name": "bank audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "ebank-api",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "bank roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "bank_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}
