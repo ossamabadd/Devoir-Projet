@@ -2,6 +2,16 @@
 
 Démonstration locale en français avec données fictives. Deux clients et un conseiller utilisent le même portail. Un client peut déposer un crédit depuis le portail ou Telegram et suivre les deux demandes. Le conseiller traite les dossiers et consulte les opérations bancaires.
 
+## Aperçu des crédits
+
+**Espace client** — saisie du montant et de la durée avant vérification et confirmation de la demande.
+
+![Formulaire de demande de crédit dans l’espace client](docs/screenshots/credit-client.png)
+
+**Espace conseiller** — suivi des demandes et des indicateurs, avec des exemples fictifs provenant du portail et de Telegram.
+
+![Tableau de bord des demandes de crédit dans l’espace conseiller](docs/screenshots/credit-advisor.png)
+
 ## Démarrage local
 
 Prérequis : JDK 21 ou 25, Node.js 24 avec npm, Docker Compose v2 et Python 3.9+ pour le lanceur et les tests. Utiliser la racine du dépôt comme répertoire de travail. Le premier build télécharge les dépendances.
