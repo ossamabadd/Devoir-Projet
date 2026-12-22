@@ -12,6 +12,24 @@ Démonstration locale en français avec données fictives. Deux clients et un co
 
 ![Tableau de bord des demandes de crédit dans l’espace conseiller](docs/screenshots/credit-advisor.png)
 
+## Suivi des opérations avec Kafka Streams
+
+Dans l’onglet **Opérations**, le conseiller peut filtrer les résultats par compte et par période. Les captures utilisent quatre comptes fictifs et un topic Kafka de test.
+
+**Avant le débit** — le compte courant de Salma affiche un crédit de **42,50 MAD**. Le conseiller saisit un débit de **2,25 MAD** sur ce même compte.
+
+![Saisie du débit de 2,25 MAD et première opération visible sur le compte de Salma](docs/screenshots/kafka-operation.png)
+
+**Après le débit** — la première ligne passe de **1 à 2 opérations**. Le total des débits atteint **2,25 MAD** et celui des crédits reste à **42,50 MAD**. Les trois autres lignes restent identiques.
+
+![Tableau actualisé avec les six opérations regroupées par compte et par jour UTC](docs/screenshots/kafka-analytics.png)
+
+Pour reproduire cet exemple, suivez [l’étape 7 de la démonstration](#démonstration). Voici le parcours d’une opération dans la configuration par défaut.
+
+1. Ebank enregistre l’opération et le nouveau solde dans une même transaction, puis publie l’événement dans le topic `ebank.operations.v2`.
+2. Le service Analytics utilise Kafka Streams pour compter les opérations et cumuler séparément les débits et les crédits par compte et par jour UTC.
+3. Angular interroge `GET /api/analytics` via la passerelle toutes les 2,5 secondes. Le tableau se met à jour sans recharger la page.
+
 ## Démarrage local
 
 Prérequis : JDK 21 ou 25, Node.js 24 avec npm, Docker Compose v2 et Python 3.9+ pour le lanceur et les tests. Utiliser la racine du dépôt comme répertoire de travail. Le premier build télécharge les dépendances.
@@ -98,7 +116,7 @@ Les trois bases H2 sont séparées dans `.local/data/`. Six clients et huit comp
 6. Vérifiez le statut et le motif dans le portail de Salma et par **/statut**. Cette extension appelle l’outil MCP `creditStatus` limité au client associé. Yassine ne doit voir aucun dossier de Salma.
 7. Comme conseiller, ouvrez **Opérations**. Sur un même compte, enregistrez un crédit de 42,50 MAD et un débit de 2,25 MAD. Le tableau indique deux opérations supplémentaires et les deux cumuls par jour UTC. Filtrez par dates et compte. Les soldes initiaux ne sont pas des opérations.
 
-Les dossiers sont rafraîchis toutes les 4 secondes, les opérations toutes les 2,5 secondes. Chaque opération et le nouveau solde sont enregistrés dans une même transaction. Le service Ebank envoie ensuite la ligne en attente vers `ebank.operations.v2` sur `127.0.0.1:19092`, puis marque la ligne livrée après accusé de réception. Kafka Streams regroupe la table des événements par compte et jour. La clé d’opération unique évite de compter deux fois une republication. Le volume Docker conserve le journal.
+Le portail actualise les dossiers de crédit toutes les 4 secondes. Pour les opérations bancaires, Ebank attend l’accusé de réception du serveur Kafka (`127.0.0.1:19092`) avant de marquer un événement comme livré. Si Ebank republie un événement, Kafka Streams utilise l’identifiant unique de l’opération pour éviter de la compter deux fois. Le volume Docker conserve le journal.
 
 ## Telegram et Gemini
 
